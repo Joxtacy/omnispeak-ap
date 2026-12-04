@@ -22,6 +22,11 @@ BUILDING (non-Windows):
 	    brew install sdl2 openssl@3
 	  Linux (Debian/Ubuntu):
 	    sudo apt install libsdl2-dev libssl-dev zlib1g-dev
+	  Linux (Arch / CachyOS):
+	    sudo pacman -S sdl2 openssl openssl-3 zlib
+	    (the pinned asio doesn't compile against OpenSSL 4; when the system
+	    OpenSSL is 4+, the Makefile builds against the openssl-3 compat
+	    package instead -- set OPENSSL3_PKGCONFIG if yours lives elsewhere)
 
 	Then from src/:
 	    make setup    # one-time; fetches pinned asio + nlohmann-json

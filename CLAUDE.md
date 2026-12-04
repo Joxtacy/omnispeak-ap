@@ -30,6 +30,8 @@ make -C src help               # full option list
 
 System deps: macOS `brew install sdl2 openssl@3`; Debian/Ubuntu `apt install libsdl2-dev libssl-dev zlib1g-dev`. The Darwin branch of the Makefile auto-adds `$(brew --prefix)/opt/openssl@3` to include/lib paths.
 
+On Linux with OpenSSL 4+ (Arch/CachyOS) the pinned asio does not compile against the system OpenSSL; the Makefile detects this and builds against the `openssl-3` compat package via `OPENSSL3_PKGCONFIG` (default `/usr/lib/openssl-3/pkgconfig`), erroring out with a hint if it is missing.
+
 Build outputs are platform-suffixed: `bin/`, `obj/` for native; `bin-win64/`, `obj-win64/` for cross, etc. `make distclean` wipes them.
 
 `bin/` is the runtime layout — the binary needs `connection.txt`, `cacert.pem`, the user-supplied `*.CK4`/`*.CK5` game files, and the data files copied from `data/keen{4,5,6e14,6e15}/` (the Makefile copies these as part of `binfiles`).

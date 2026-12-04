@@ -93,6 +93,10 @@ This Makefile supports the following options:
   SYSFLAGS      additional options for both the compiler and the linker
   LIBS		additional libraries to link
 
+  OPENSSL3_PKGCONFIG  pkg-config dir of an OpenSSL 3 install, used on
+                Linux when the system OpenSSL is 4+ (which the pinned asio
+                can't compile against); default /usr/lib/openssl-3/pkgconfig
+
 endef
 
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -165,6 +169,29 @@ ifeq ($(PLATFORM),)
 		endif
 		LIBGL = -framework OpenGL
 		MACFILES += $(BINDIR)/Omnispeak.command
+	endif
+	# Native Linux with OpenSSL >= 4 (e.g. Arch / CachyOS): the pinned
+	# asio's ssl/impl/rfc2818_verification.ipp pokes at ASN1_STRING
+	# internals that OpenSSL 4 made opaque, so it won't compile. Fall back
+	# to an OpenSSL 3 compat install, found via its pkg-config dir
+	# (Arch's `openssl-3` package by default; override OPENSSL3_PKGCONFIG
+	# for other layouts). The rpath keeps the runtime on that same copy.
+	ifeq ($(UNAME_S),Linux)
+		ifneq ($(NO_SSL),1)
+			OPENSSL_MAJOR := $(shell pkg-config --modversion openssl 2>/dev/null | cut -d. -f1)
+			ifneq ($(filter-out 0 1 2 3,$(OPENSSL_MAJOR)),)
+				OPENSSL3_PKGCONFIG ?= /usr/lib/openssl-3/pkgconfig
+				OPENSSL3_PC = PKG_CONFIG_LIBDIR=$(OPENSSL3_PKGCONFIG) pkg-config
+				OPENSSL3_MAJOR := $(shell $(OPENSSL3_PC) --modversion openssl 2>/dev/null | cut -d. -f1)
+				ifeq ($(OPENSSL3_MAJOR),3)
+					OPENSSL3_LIBDIR := $(shell $(OPENSSL3_PC) --variable=libdir openssl)
+					CXXFLAGS += $(shell $(OPENSSL3_PC) --cflags openssl)
+					LDFLAGS  += -L$(OPENSSL3_LIBDIR) -Wl,-rpath,$(OPENSSL3_LIBDIR)
+				else ifeq (,$(filter help setup clean distclean,$(MAKECMDGOALS)))
+					DUMMY := $(error System OpenSSL is $(OPENSSL_MAJOR).x, but the pinned asio needs OpenSSL 3. Install an OpenSSL 3 compat package (Arch: openssl-3) or point OPENSSL3_PKGCONFIG at its pkgconfig dir. NO_SSL=1 also builds, but cannot reach wss:// servers)
+				endif
+			endif
+		endif
 	endif
 	# Native MSYS2/MinGW build on Windows: uname -s reports MINGW64_NT-* /
 	# MSYS_NT-* / CYGWIN_NT-*, so PLATFORM is empty and we'd otherwise fall
